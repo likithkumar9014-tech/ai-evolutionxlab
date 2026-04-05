@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Evolution Lab</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #0f2027, #2c5364);
+    color: white;
+    text-align: center;
+}
+
+header {
+    padding: 30px;
+    font-size: 2em;
+    background: rgba(0,0,0,0.5);
+}
+
+.container {
+    padding: 20px;
+}
+
+.card {
+    background: rgba(255,255,255,0.1);
+    padding: 20px;
+    margin: 15px;
+    border-radius: 15px;
+    display: inline-block;
+}
+
+button {
+    padding: 10px 20px;
+    border-radius: 10px;
+    border: none;
+    background: cyan;
+    cursor: pointer;
+}
+
+select {
+    padding: 10px;
+    border-radius: 10px;
+}
+
+canvas {
+    max-width: 700px;
+    margin-top: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<header>🧬 AI Evolution Lab (GitHub Version)</header>
+
+<div class="container">
+
+<div class="card">
+<h3>🌍 Select Environment</h3>
+<select id="env">
+<option value="hot">🔥 Hot</option>
+<option value="cold">❄️ Cold</option>
+<option value="toxic">☠️ Toxic</option>
+</select>
+<br><br>
+<button onclick="start()">Run Simulation</button>
+</div>
+
+<div class="card">
+<h3>📊 Stats</h3>
+<p>Generation: <span id="gen">0</span></p>
+<p>Best Fitness: <span id="best">0</span></p>
+<p>Prediction: <span id="pred">--</span></p>
+</div>
+
+<canvas id="chart"></canvas>
+
+</div>
+
+<script>
+let population = [];
+let generation = 0;
+let chart;
+
+// Create DNA
+function createDNA() {
+    return Array.from({length: 10}, () => Math.random());
+}
+
+// Fitness function
+function fitness(dna, env) {
+    let score = 0;
+    dna.forEach(gene => {
+        if (env === "hot") score += gene;
+        else if (env === "cold") score += (1 - gene);
+        else score += Math.abs(0.5 - gene);
+    });
+    return score * 10;
+}
+
+// Selection
+function selection(pop) {
+    pop.sort((a,b) => b.fit - a.fit);
+    return pop.slice(0, 5);
+}
+
+// Crossover
+function crossover(p1, p2) {
+    return p1.map((g,i) => Math.random() > 0.5 ? g : p2[i]);
+}
+
+// Mutation
+function mutate(dna) {
+    return dna.map(g => Math.random() < 0.1 ? Math.random() : g);
+}
+
+// Simple ML prediction (trend)
+function predict(data) {
+    let n = data.length;
+    let sumX=0, sumY=0, sumXY=0, sumXX=0;
+
+    for (let i=0;i<n;i++) {
+        sumX += i;
+        sumY += data[i];
+        sumXY += i*data[i];
+        sumXX += i*i;
+    }
+
+    let slope = (n*sumXY - sumX*sumY) / (n*sumXX - sumX*sumX);
+    let intercept = (sumY - slope*sumX)/n;
+
+    return slope*(n+5) + intercept;
+}
+
+// Evolution loop
+function evolve(env) {
+    generation++;
+
+    population.forEach(o => o.fit = fitness(o.dna, env));
+
+    let best = Math.max(...population.map(o => o.fit));
+
+    document.getElementById("gen").innerText = generation;
+    document.getElementById("best").innerText = best.toFixed(2);
+
+    chart.data.labels.push(generation);
+    chart.data.datasets[0].data.push(best);
+    chart.update();
+
+    let prediction = predict(chart.data.datasets[0].data);
+    document.getElementById("pred").innerText = prediction.toFixed(2);
+
+    let selected = selection(population);
+
+    let newPop = [];
+
+    while (newPop.length < 20) {
+        let p1 = selected[Math.floor(Math.random()*selected.length)].dna;
+        let p2 = selected[Math.floor(Math.random()*selected.length)].dna;
+
+        let child = crossover(p1, p2);
+        child = mutate(child);
+
+        newPop.push({dna: child, fit: 0});
+    }
+
+    population = newPop;
+
+    if (generation < 30) {
+        setTimeout(() => evolve(env), 500);
+    }
+}
+
+// Start simulation
+function start() {
+    generation = 0;
+    population = [];
+
+    let env = document.getElementById("env").value;
+
+    for (let i=0;i<20;i++) {
+        population.push({dna: createDNA(), fit: 0});
+    }
+
+    if (chart) chart.destroy();
+
+    chart = new Chart(document.getElementById("chart"), {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{
+                label: "Fitness Evolution",
+                data: []
+            }]
+        }
+    });
+
+    evolve(env);
+}
+</script>
+
+</body>
+</html>
